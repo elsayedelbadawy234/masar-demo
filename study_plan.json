@@ -1,0 +1,16 @@
+{
+  "_note": "ILLUSTRATIVE plan. OULAD modules (AAA-GGG) are mapped to a made-up 4-year plan to demo the impact engine. Prerequisites, years and once-a-year flags are NOT from OULAD. Replace with the real department plan.",
+  "department": "Demo plan (OULAD modules)",
+  "year_of_study_for_final": 4,
+  "weights": {"prerequisite": 0.40, "once_a_year": 0.30, "final_year": 0.30, "blocked_cap": 3},
+  "bands": {"moderate_from": 0.25, "high_from": 0.50},
+  "courses": [
+    {"code": "AAA", "name": "Module AAA", "year": 1, "prerequisites": [], "offered_once_a_year": true},
+    {"code": "BBB", "name": "Module BBB", "year": 1, "prerequisites": [], "offered_once_a_year": false},
+    {"code": "CCC", "name": "Module CCC", "year": 2, "prerequisites": ["AAA"], "offered_once_a_year": false},
+    {"code": "DDD", "name": "Module DDD", "year": 2, "prerequisites": ["BBB"], "offered_once_a_year": false},
+    {"code": "EEE", "name": "Module EEE", "year": 3, "prerequisites": ["CCC"], "offered_once_a_year": true},
+    {"code": "FFF", "name": "Module FFF", "year": 3, "prerequisites": ["DDD"], "offered_once_a_year": false},
+    {"code": "GGG", "name": "Module GGG", "year": 4, "prerequisites": ["EEE", "FFF"], "offered_once_a_year": true}
+  ]
+}

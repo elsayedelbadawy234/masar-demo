@@ -1,0 +1,70 @@
+{
+ "_notice": "PARTIAL real catalogue: only the university-requirement courses (HU100-HU108) from the same bylaws PDF, pages 21-22. Remaining course tables (BS, CS, IS, IT...) were beyond what could be fetched; add them from the PDF pages 23-74.",
+ "courses": {
+  "HU100": {
+   "name": "English",
+   "credits": 2,
+   "prereq": [],
+   "offered": "not stated in the bylaws (check the timetable)",
+   "year": 1
+  },
+  "HU101": {
+   "name": "Writing and Presentation Skills",
+   "credits": 2,
+   "prereq": [
+    "HU100"
+   ],
+   "offered": "not stated in the bylaws (check the timetable)",
+   "year": 1
+  },
+  "HU102": {
+   "name": "Ethical, Social and Professional Issues in Computing",
+   "credits": 2,
+   "prereq": [],
+   "offered": "not stated in the bylaws (check the timetable)",
+   "year": 1
+  },
+  "HU103": {
+   "name": "Human Rights and Anti-Corruption (pass/fail)",
+   "credits": 0,
+   "prereq": [],
+   "offered": "not stated in the bylaws (check the timetable)",
+   "year": 1
+  },
+  "HU104": {
+   "name": "Organizational Behavior",
+   "credits": 2,
+   "prereq": [],
+   "offered": "not stated in the bylaws (check the timetable)",
+   "year": 1
+  },
+  "HU105": {
+   "name": "Communication and Negotiation Skills",
+   "credits": 2,
+   "prereq": [],
+   "offered": "not stated in the bylaws (check the timetable)",
+   "year": 1
+  },
+  "HU106": {
+   "name": "Strategic Planning",
+   "credits": 2,
+   "prereq": [],
+   "offered": "not stated in the bylaws (check the timetable)",
+   "year": 1
+  },
+  "HU107": {
+   "name": "Fundamentals of Management",
+   "credits": 2,
+   "prereq": [],
+   "offered": "not stated in the bylaws (check the timetable)",
+   "year": 1
+  },
+  "HU108": {
+   "name": "Fundamentals of Economics and Feasibility Study",
+   "credits": 2,
+   "prereq": [],
+   "offered": "not stated in the bylaws (check the timetable)",
+   "year": 1
+  }
+ }
+}
