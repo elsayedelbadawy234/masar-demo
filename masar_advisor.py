@@ -83,13 +83,18 @@ class Advisor:
         self.real = "roles" in b
         self.doc_name = b["document"]
         self.arts = b["articles"]
-        self.courses = json.load(open(catalogue, encoding="utf-8"))["courses"]
+        cat = json.load(open(catalogue, encoding="utf-8"))
+        self.courses = cat["courses"]
+        # a catalogue marked PARTIAL cannot prove that a course has no dependents
+        self.partial = "partial" in str(cat.get("_notice", "")).lower()
         self.by_id = {a["id"]: a for a in self.arts}
         self.art_tokens = [toks(f'{a["title"]} {a["en"]} {a["ar"]} {a.get("faq","")}') for a in self.arts]
         self.emb = Embedder([f'{a["title"]}. {a["en"]} {a["ar"]} {a.get("faq","")}' for a in self.arts])
         # short "head" embedding (title + FAQ keywords): long articles get truncated by the encoder,
         # so the full-text vector alone under-scores them. Score = max(full, head).
         self.head = Embedder([f'{a["title"]}. {a.get("faq","")}' for a in self.arts])
+        self.embedder_name = self.emb.name
+        print(f"[advisor] embedder loaded: {self.embedder_name}", file=sys.stderr)
 
     # ---- helpers
     def cite(self, art_id):
@@ -138,18 +143,21 @@ class Advisor:
         R = self.roles
         down = self.downstream(code)
         once = "once a year" in c["offered"]
-        en = [f'If you fail {code} ({c["name"]}): you get F (0 points) and must register for it again, study and exam ({R["retake"]}).',
+        en = [f'If you fail {code} ({c["name"]}): you get F (0 points, {R.get("grading", "Art. 12")}) and must register for it again, study and exam ({R["retake"]}).',
               f'The retake grade is capped at D+ (64%), and if you fail it repeatedly it counts once in your CGPA ({R["retake"]}).']
-        ar = [f'لو رسبت في {code} ({c["name"]}): هتاخد F (صفر نقاط) ولازم تعيد تسجيل المقرر دراسة وامتحانا ({R["retake"]}).',
+        ar = [f'لو رسبت في {code} ({c["name"]}): هتاخد F (صفر نقاط، {R.get("grading", "Art. 12")}) ولازم تعيد تسجيل المقرر دراسة وامتحانا ({R["retake"]}).',
               f'تقدير الإعادة بحد أقصى D+ (64%)، ولو رسبت أكتر من مرة بيتحسب المقرر مرة واحدة في المعدل التراكمي ({R["retake"]}).']
         if once:
             en.append(f'It is offered {c["offered"]}, so you wait for the next year.'); ar.append(f'المقرر بيتطرح {c["offered"]}، فهتستنى العام الجاي.')
         if down:
             en.append(f'You cannot register for courses that need it until you pass it: {", ".join(down)} ({R["prereq"]}).')
             ar.append(f'مش هتقدر تسجل المقررات اللي بتعتمد عليه لحد ما تنجح فيه: {", ".join(down)} ({R["prereq"]}).')
+        if self.partial:
+            en.append("Note: the course catalogue I have is incomplete, so I cannot confirm every course that depends on this one." if not down else "Note: the course catalogue I have is incomplete, so other courses may depend on it too.")
+            ar.append("ملحوظة: كتالوج المقررات اللي عندي ناقص، فمقدرش أأكد كل المقررات اللي بتعتمد عليه." if not down else "ملحوظة: كتالوج المقررات اللي عندي ناقص، فممكن يكون فيه مقررات تانية بتعتمد عليه.")
         en.append(f'If your CGPA drops below 2.0 you get an academic warning, and your maximum load falls to 12 hours ({R["warning"]}, {R["load"]}).')
         ar.append(f'ولو المعدل التراكمي نزل عن 2.0 بيجيلك إنذار أكاديمي وأقصى حمل ليك 12 ساعة ({R["warning"]}، {R["load"]}).')
-        cites = [R["retake"]] + ([R["prereq"]] if down else []) + [R["warning"]]
+        cites = [R["retake"], R.get("grading", "Art. 12")] + ([R["prereq"]] if down else []) + [R["warning"]]
         if R["load"] not in cites: cites.append(R["load"])
         return self.result("what_if_fail", " ".join(ar if l == "ar" else en), cites, l)
 

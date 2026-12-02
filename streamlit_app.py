@@ -397,6 +397,8 @@ with tab3:
                "Ask about the bylaws in Arabic or English; out-of-scope questions are refused.")
     st.markdown("جرّب | Try: _لو رسبت في HU100 إيه اللي هيحصل؟_ · _ما هو الحد الأقصى للساعات؟_ · "
                 "_What are the graduation requirements?_ · _مين عميد الكلية؟_")
+    st.caption(f"Retrieval model: {ADVISOR.embedder_name}"
+               + ("  ·  ⚠️ fallback mode" if "fallback" in ADVISOR.embedder_name else ""))
     for m in st.session_state.chat:
         with st.chat_message(m["role"]):
             st.markdown(m["content"])

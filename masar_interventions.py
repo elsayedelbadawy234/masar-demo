@@ -6,13 +6,16 @@ Input contract (per spec sections 8-9): one record per student-course
 priority == final_risk. Nothing is applied automatically: every action needs an advisor.
 Lifecycle: suggested -> approved -> in_progress -> done ; suggested -> dismissed (reason required).
 """
-import hashlib, json, datetime as dt
+import hashlib, json, math, datetime as dt
 
-BANDS = [(0.50, "high"), (0.25, "moderate"), (0.0, "low")]
+# Same boundaries as impact_engine.ImpactEngine.band (study_plan.json bands): above 0.50 is high,
+# 0.25 up to 0.50 is moderate, below 0.25 is low.
 def band(p):
-    for t, b in BANDS:
-        if p > t or (t == 0.0):
-            return b
+    if p > 0.50:
+        return "high"
+    if p >= 0.25:
+        return "moderate"
+    return "low"
 
 RULES = [  # configurable; an advisor can add one without touching the code
     {"id": "R1", "when": lambda r: r["drivers"].get("days_since_last_activity", 0) > 14,
@@ -24,6 +27,7 @@ RULES = [  # configurable; an advisor can add one without touching the code
     {"id": "R4", "when": lambda r: r["band"] == "high" and r.get("reasons", {}).get("offered_once_a_year"),
      "action": "Immediate meeting; explain the cost of failing this course", "priority": "Critical"},
 ]
+ACTIVE_STATUSES = {"suggested", "approved", "in_progress"}
 CLOSE_RULE = {"id": "R6", "action": "Close the case; record what worked", "priority": "Low"}
 
 class InterventionError(Exception):
@@ -52,19 +56,37 @@ class AuditLog:
             for e in self.entries:
                 f.write(json.dumps(e, ensure_ascii=False) + "\n")
 
+def _num(rec, key):
+    try:
+        v = float(rec[key])
+    except (TypeError, ValueError):
+        raise InterventionError(f"'{key}' must be a number, got {rec[key]!r}")
+    if not math.isfinite(v):
+        raise InterventionError(f"'{key}' must be a finite number")
+    return v
+
 def normalise(rec):
+    if not isinstance(rec, dict):
+        raise InterventionError("input record must be a dict")
     for k in ("student_id", "course_code", "probability", "severity"):
         if k not in rec:
             raise InterventionError(f"input record missing '{k}'")
-    p, s = float(rec["probability"]), float(rec["severity"])
+    for k in ("student_id", "course_code"):
+        if rec[k] is None or not str(rec[k]).strip():
+            raise InterventionError(f"'{k}' must not be empty")
+    p, s = _num(rec, "probability"), _num(rec, "severity")
     if not (0 <= p <= 1 and 0 <= s <= 1):
         raise InterventionError("probability and severity must be in [0,1]")
     fr = round(p * s, 4)
-    if "final_risk" in rec and abs(float(rec["final_risk"]) - fr) > 0.005:
+    if "final_risk" in rec and abs(_num(rec, "final_risk") - fr) > 0.005:
         raise InterventionError(f"final_risk {rec['final_risk']} != probability x severity {fr}")
+    for k in ("drivers", "reasons"):
+        if rec.get(k) is None:
+            rec = dict(rec, **{k: {}})
+        elif not isinstance(rec[k], dict):
+            raise InterventionError(f"'{k}' must be a dict")
     out = dict(rec, probability=p, severity=s, final_risk=fr)
     out["band"] = band(fr)
-    out.setdefault("drivers", {}); out.setdefault("reasons", {})
     return out
 
 class InterventionService:
@@ -84,8 +106,13 @@ class InterventionService:
         if r["band"] == "low":
             return []
         out = []
+        # one open case per (student, course, rule): do not create a duplicate while one is still active
+        active = {(c["student_id"], c["course_code"], c["rule"]) for c in self.cases.values()
+                  if c["status"] in ACTIVE_STATUSES}
         for rule in RULES:
             if rule["when"](r):
+                if (r["student_id"], r["course_code"], rule["id"]) in active:
+                    continue
                 self._n += 1
                 cid = f"IV-{self._n:03d}"
                 self.cases[cid] = {"id": cid, "student_id": r["student_id"], "course_code": r["course_code"],
@@ -146,9 +173,11 @@ class InterventionService:
 
     def close(self, cid, advisor, outcome):
         self._advisor(advisor); c = self._get(cid, {"approved", "in_progress"})
+        if not outcome or not str(outcome).strip():
+            raise InterventionError("an outcome is required to close a case")
         if c["delta"] is None:
             raise InterventionError("run a follow-up check before closing")
-        c["status"] = "done"; self.log.add(advisor, "done", cid, outcome=outcome)
+        c["status"] = "done"; self.log.add(advisor, "done", cid, outcome=str(outcome).strip())
 
     def overdue(self):
         today = self.clock().date().isoformat()

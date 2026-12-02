@@ -18,17 +18,38 @@ ACTIONS = {
 
 class ImpactEngine:
     def __init__(self, plan):
+        codes = [c["code"] for c in plan["courses"]]
+        dup = sorted({c for c in codes if codes.count(c) > 1})
+        if dup:
+            raise ValueError(f"duplicate course codes in study plan: {dup}")
         self.courses = {c["code"]: c for c in plan["courses"]}
+        for c in self.courses.values():
+            missing = [p for p in c.get("prerequisites", []) if p not in self.courses]
+            if missing:
+                raise ValueError(f"course {c['code']} lists unknown prerequisites: {missing}")
         self.final_year = plan["year_of_study_for_final"]
         self.w = {**DEFAULT_WEIGHTS, **plan.get("weights", {})}
         self.bands = {**DEFAULT_BANDS, **plan.get("bands", {})}
+        if self.w["blocked_cap"] <= 0:
+            raise ValueError("weights.blocked_cap must be > 0")
+        if not self.bands["moderate_from"] <= self.bands["high_from"]:
+            raise ValueError("bands.moderate_from must be <= bands.high_from")
 
     @classmethod
     def from_file(cls, path):
         return cls(json.loads(Path(path).read_text(encoding="utf-8")))
 
     def blocked_courses(self, code):
-        return sorted(c["code"] for c in self.courses.values() if code in c.get("prerequisites", []))
+        """Every course that cannot be taken until `code` is passed: direct dependents and the
+        whole prerequisite chain behind them (CS101 -> CS201 -> CS301 blocks both)."""
+        seen, stack = set(), [code]
+        while stack:
+            cur = stack.pop()
+            for c in self.courses.values():
+                if cur in c.get("prerequisites", []) and c["code"] not in seen:
+                    seen.add(c["code"])
+                    stack.append(c["code"])
+        return sorted(seen)
 
     def band(self, final_risk):
         if final_risk > self.bands["high_from"]:

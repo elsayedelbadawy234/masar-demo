@@ -1,7 +1,7 @@
 # Programmatic test of streamlit_app.py via streamlit.testing.v1.AppTest
 from streamlit.testing.v1 import AppTest
 
-at = AppTest.from_file("/tmp/masar_space/streamlit_app.py", default_timeout=120)
+at = AppTest.from_file("streamlit_app.py", default_timeout=120)
 at.run()
 assert not at.exception, f"exception on load: {at.exception}"
 print("LOAD OK; tabs:", len(at.tabs))
